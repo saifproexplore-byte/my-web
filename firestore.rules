@@ -1,0 +1,235 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Reusable Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'saifproexplore@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidStore(val) {
+      return val is string && val in ['Amazon', 'eBay', 'AliExpress'];
+    }
+
+    function isValidCategory(val) {
+      return val is string && val in [
+        'ইলেকট্রনিক্স',
+        'গ্যাজেট ও অডিও',
+        'স্মার্ট হোম',
+        'ফ্যাশন ও এক্সেসরিজ',
+        'লাইফস্টাইল'
+      ];
+    }
+
+    function isValidArtworkKey(val) {
+      return val is string && val in [
+        'desk-lamp',
+        'gan-charger',
+        'bluetooth-speaker',
+        'travel-tumbler',
+        'generic'
+      ];
+    }
+
+    function isValidHighlights(listVal) {
+      return listVal is list &&
+        listVal.size() <= 10 &&
+        (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= 160));
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+          'title',
+          'store',
+          'category',
+          'price',
+          'rating',
+          'reviewCount',
+          'affiliateUrl',
+          'description',
+          'highlights',
+          'featured',
+          'isActive',
+          'clicks',
+          'ownerUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title',
+          'store',
+          'category',
+          'price',
+          'originalPrice',
+          'rating',
+          'reviewCount',
+          'imageUrl',
+          'artworkKey',
+          'affiliateUrl',
+          'description',
+          'highlights',
+          'featured',
+          'isActive',
+          'clicks',
+          'ownerUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+        isValidStore(data.store) &&
+        isValidCategory(data.category) &&
+        data.price is number && data.price >= 0 && data.price <= 1000000 &&
+        (!('originalPrice' in data) || (data.originalPrice is number && data.originalPrice >= 0 && data.originalPrice <= 1000000)) &&
+        data.rating is number && data.rating >= 0 && data.rating <= 5 &&
+        data.reviewCount is number && data.reviewCount >= 0 && data.reviewCount <= 10000000 &&
+        (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500 && data.imageUrl.matches('^(https?://|/src/assets/).+'))) &&
+        (!('artworkKey' in data) || isValidArtworkKey(data.artworkKey)) &&
+        data.affiliateUrl is string && data.affiliateUrl.size() <= 600 && data.affiliateUrl.matches('^https?://.+') &&
+        data.description is string && data.description.size() >= 5 && data.description.size() <= 1200 &&
+        isValidHighlights(data.highlights) &&
+        data.featured is bool &&
+        data.isActive is bool &&
+        data.clicks is number && data.clicks >= 0 && data.clicks <= 100000000 &&
+        isValidId(data.ownerUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'role', 'createdAt']) &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 200 &&
+        data.role is string && data.role == 'admin' &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSeedMeta(data) {
+      return data.keys().hasAll(['seeded', 'count', 'seededBy', 'updatedAt']) &&
+        data.keys().hasOnly(['seeded', 'count', 'seededBy', 'updatedAt']) &&
+        data.seeded is bool &&
+        data.count is number && data.count >= 0 && data.count <= 100 &&
+        isValidId(data.seededBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    // 3. Affiliate Product Catalog (/products/{productId})
+    match /products/{productId} {
+      allow get: if isValidId(productId) && (existing().isActive == true || isAdmin());
+      allow list: if existing().isActive == true || isAdmin();
+
+      allow create: if isVerifiedUser() &&
+        isValidId(productId) &&
+        isValidProduct(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isVerifiedUser() &&
+        isValidId(productId) &&
+        isValidProduct(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'store',
+          'category',
+          'price',
+          'originalPrice',
+          'rating',
+          'reviewCount',
+          'imageUrl',
+          'artworkKey',
+          'affiliateUrl',
+          'description',
+          'highlights',
+          'featured',
+          'isActive',
+          'clicks',
+          'updatedAt'
+        ]) &&
+        isAdmin();
+
+      allow delete: if isVerifiedUser() && isValidId(productId) && isAdmin();
+    }
+
+    // 4. Admin Allowlist with PII Isolation (/admins/{adminId})
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (
+        (isVerifiedUser() && request.auth.uid == adminId) ||
+        isAdmin()
+      );
+      allow list: if isAdmin();
+
+      allow create: if isBootstrappedAdmin() &&
+        isValidId(adminId) &&
+        isValidAdminRecord(incoming()) &&
+        incoming().createdAt == request.time;
+
+      allow update: if isBootstrappedAdmin() &&
+        isValidId(adminId) &&
+        isValidAdminRecord(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'role']);
+
+      allow delete: if isBootstrappedAdmin() && isValidId(adminId);
+    }
+
+    // 5. One-Time Seed Sentinel (/meta/{metaId})
+    match /meta/{metaId} {
+      allow get: if isValidId(metaId) && isAdmin();
+      allow list: if false;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(metaId) &&
+        isValidSeedMeta(incoming()) &&
+        incoming().seededBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isVerifiedUser() &&
+        isValidId(metaId) &&
+        isValidSeedMeta(incoming()) &&
+        incoming().seededBy == existing().seededBy &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['seeded', 'count', 'updatedAt']) &&
+        isAdmin();
+
+      allow delete: if false;
+    }
+  }
+}

@@ -1,0 +1,191 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Curated Amazon, eBay, or AliExpress affiliate product listed on GlobalPick.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140,
+          "description": "Display name of the product."
+        },
+        "store": {
+          "type": "string",
+          "enum": ["Amazon", "eBay", "AliExpress"],
+          "description": "Source affiliate marketplace."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "ইলেকট্রনিক্স",
+            "গ্যাজেট ও অডিও",
+            "স্মার্ট হোম",
+            "ফ্যাশন ও এক্সেসরিজ",
+            "লাইফস্টাইল"
+          ],
+          "description": "Storefront category in Bangla."
+        },
+        "price": {
+          "type": "number",
+          "description": "Current USD price."
+        },
+        "originalPrice": {
+          "type": "number",
+          "description": "Optional pre-discount USD price."
+        },
+        "rating": {
+          "type": "number",
+          "description": "Product rating from 0 to 5."
+        },
+        "reviewCount": {
+          "type": "number",
+          "description": "Total number of customer reviews."
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "^(https?://|/src/assets/).+",
+          "description": "Optional safe HTTP/HTTPS or bundled /src/assets/ product image URL."
+        },
+        "artworkKey": {
+          "type": "string",
+          "enum": [
+            "desk-lamp",
+            "gan-charger",
+            "bluetooth-speaker",
+            "travel-tumbler",
+            "generic"
+          ],
+          "description": "Fallback studio vector illustration key."
+        },
+        "affiliateUrl": {
+          "type": "string",
+          "maxLength": 600,
+          "pattern": "^https?://.+",
+          "description": "Verified HTTP/HTTPS affiliate destination link."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1200,
+          "description": "Product summary shown in the detail view."
+        },
+        "highlights": {
+          "type": "array",
+          "description": "Up to 10 concise bullet highlights."
+        },
+        "featured": {
+          "type": "boolean",
+          "description": "Whether the item is promoted as featured."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether the item is visible on the public storefront."
+        },
+        "clicks": {
+          "type": "number",
+          "description": "Tracked click counter managed by admin."
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the admin who created the product."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the product was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the product was last updated."
+        }
+      },
+      "required": [
+        "title",
+        "store",
+        "category",
+        "price",
+        "rating",
+        "reviewCount",
+        "affiliateUrl",
+        "description",
+        "highlights",
+        "featured",
+        "isActive",
+        "clicks",
+        "ownerUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Role-based access record for authorized GlobalPick administrators.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Verified Gmail address of the admin."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "description": "Granted admin role."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted."
+        }
+      },
+      "required": ["email", "role", "createdAt"]
+    },
+    "SeedMeta": {
+      "title": "SeedMeta",
+      "description": "One-time catalog seed marker preventing repeated demo imports.",
+      "type": "object",
+      "properties": {
+        "seeded": {
+          "type": "boolean",
+          "description": "True once initial sample products were imported by admin."
+        },
+        "count": {
+          "type": "number",
+          "description": "Number of sample documents imported."
+        },
+        "seededBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the admin who triggered seeding."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the seed operation."
+        }
+      },
+      "required": ["seeded", "count", "seededBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "Product" },
+      "description": "Publicly readable affiliate product catalog; mutations strictly restricted to verified admin."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "AdminRecord" },
+      "description": "Admin RBAC records containing PII email; strictly private to owner/admin and writable only by bootstrapped admin."
+    },
+    "/meta/{metaId}": {
+      "schema": { "$ref": "SeedMeta" },
+      "description": "Internal metadata sentinel for one-time catalog seeding; strictly admin only."
+    }
+  }
+}

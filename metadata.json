@@ -1,0 +1,6 @@
+{
+  "name": "GlobalPick — অ্যাফিলিয়েট ই-কমার্স স্টোর",
+  "description": "Amazon, eBay এবং AliExpress-এর যাচাইকৃত পণ্যের আধুনিক বাংলা অ্যাফিলিয়েট ই-কমার্স ওয়েবসাইট ও ডেস্কটপ-অনলি অ্যাডমিন প্যানেল।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
