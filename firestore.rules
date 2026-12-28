@@ -30,7 +30,7 @@ service cloud.firestore {
     }
 
     function isBootstrappedAdmin() {
-      return isVerifiedUser() && request.auth.token.email == 'saifproexplore@gmail.com';
+      return isVerifiedUser() && request.auth.token.email.lower() == 'saifproexplore@gmail.com';
     }
 
     function isAdmin() {

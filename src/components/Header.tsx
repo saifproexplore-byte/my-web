@@ -6,7 +6,7 @@ interface HeaderProps {
   onSelectStore: (store: 'ALL' | StorePlatform) => void;
   savedCount: number;
   onOpenSaved: () => void;
-  isDesktop: boolean;
+  showAdminButton: boolean;
   onOpenAdmin: () => void;
 }
 
@@ -15,7 +15,7 @@ export function Header({
   onSelectStore,
   savedCount,
   onOpenSaved,
-  isDesktop,
+  showAdminButton,
   onOpenAdmin,
 }: HeaderProps) {
   const handleNavClick = (store: 'ALL' | StorePlatform) => {
@@ -69,13 +69,13 @@ export function Header({
           })}
         </nav>
 
-        {/* Zone 3: Single primary action group (Admin strictly desktop-only) */}
+        {/* Zone 3: Single primary action group (Admin completely hidden unless owner signed in) */}
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-          {isDesktop && (
+          {showAdminButton && (
             <button
               type="button"
               onClick={onOpenAdmin}
-              className="hidden cursor-pointer items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg px-3 py-2 text-sm font-medium text-[#4B5563] transition-colors hover:bg-gray-100 hover:text-[#111827] lg:inline-flex"
+              className="hidden cursor-pointer items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg px-3 py-2 text-sm font-medium text-[#4B5563] transition-colors hover:bg-gray-100 hover:text-[#111827] md:inline-flex"
             >
               <ShieldCheck className="h-4 w-4 text-[#EA580C]" />
               <span>অ্যাডমিন প্যানেল</span>

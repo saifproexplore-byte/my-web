@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  browserLocalPersistence,
   onAuthStateChanged,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  setPersistence,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
   User,
@@ -14,7 +19,7 @@ import { ProductDetailModal } from './components/ProductDetailModal';
 import { SavedDrawer } from './components/SavedDrawer';
 import { HERO_IMAGE_PATH, SEED_PRODUCTS } from './data/seedProducts';
 import { auth, googleProvider } from './firebase';
-import { useIsDesktop } from './hooks/useIsDesktop';
+import { checkIsDesktopViewport, useIsDesktop } from './hooks/useIsDesktop';
 import {
   checkIsSeeded,
   createProductDoc,
@@ -60,7 +65,7 @@ function saveLocalClickMap(map: Record<string, number>): void {
 export default function App() {
   const isDesktop = useIsDesktop();
   const [view, setView] = useState<'store' | 'admin'>(() =>
-    window.location.hash === '#admin' && window.innerWidth >= 1024
+    window.location.hash === '#admin' && checkIsDesktopViewport()
       ? 'admin'
       : 'store',
   );
@@ -69,6 +74,8 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [authErrorCode, setAuthErrorCode] = useState<string | null>(null);
+  const [loginLoading, setLoginLoading] = useState(false);
 
   // Catalog state (Firestore-backed with rich initial storefront display)
   const [publicProducts, setPublicProducts] = useState<AffiliateProduct[]>([]);
@@ -100,7 +107,7 @@ export default function App() {
   useEffect(() => {
     const syncHash = () => {
       if (window.location.hash === '#admin') {
-        if (window.innerWidth >= 1024) {
+        if (checkIsDesktopViewport()) {
           setView('admin');
         } else {
           window.history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -120,6 +127,21 @@ export default function App() {
       setView('store');
     }
   }, [isDesktop, view]);
+
+  // Stealth desktop keyboard shortcut (Ctrl+Shift+A or Cmd+Shift+A) to open admin panel
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'a') {
+        if (!checkIsDesktopViewport()) return;
+        e.preventDefault();
+        window.location.hash = 'admin';
+        setView('admin');
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   // Listen to Firebase Auth state
   useEffect(() => {
@@ -153,13 +175,21 @@ export default function App() {
     if (!isAuthorizedAdmin) return;
     setLoadingAdmin(true);
     try {
-      await syncBootstrappedAdminRecord();
-      const [items, seeded] = await Promise.all([
+      try {
+        await syncBootstrappedAdminRecord();
+      } catch (err) {
+        console.warn('Admin record sync skipped:', err);
+      }
+      const [itemsResult, seededResult] = await Promise.allSettled([
         fetchAllProductsAdmin(),
         checkIsSeeded(),
       ]);
-      setAdminProducts(items);
-      setIsSeeded(seeded);
+      if (itemsResult.status === 'fulfilled') {
+        setAdminProducts(itemsResult.value);
+      }
+      if (seededResult.status === 'fulfilled') {
+        setIsSeeded(seededResult.value);
+      }
     } finally {
       setLoadingAdmin(false);
     }
@@ -185,25 +215,175 @@ export default function App() {
   };
 
   const handleGoogleLogin = async () => {
+    if (loginLoading) return;
     setAuthError(null);
+    setAuthErrorCode(null);
+    setLoginLoading(true);
     try {
+      await setPersistence(auth, browserLocalPersistence).catch(() => {});
       const cred = await signInWithPopup(auth, googleProvider);
       const email = cred.user.email?.toLowerCase() ?? '';
-      if (!cred.user.emailVerified || email !== ADMIN_EMAIL) {
+      if (email !== ADMIN_EMAIL) {
         await signOut(auth);
-        setAuthError(
-          `দুঃখিত, শুধুমাত্র ${ADMIN_EMAIL} দিয়ে এই অ্যাডমিন প্যানেলে প্রবেশ করা যাবে।`,
-        );
+        setAuthErrorCode('auth/unauthorized-email');
+        setAuthError('এই অ্যাকাউন্টটি অ্যাডমিন প্যানেলে প্রবেশের জন্য অনুমোদিত নয়।');
       }
-    } catch {
-      setAuthError('Google লগইন সম্পন্ন হয়নি। পপ-আপ ব্লকার বন্ধ রেখে আবার চেষ্টা করুন।');
+    } catch (err: unknown) {
+      const code =
+        err && typeof err === 'object' && 'code' in err
+          ? String((err as { code?: unknown }).code ?? '')
+          : '';
+      setAuthErrorCode(code || 'auth/unknown');
+      switch (code) {
+        case 'auth/popup-blocked':
+          setAuthError(
+            'ব্রাউজার লগইন পপ-আপটি ব্লক করেছে। অ্যাড্রেস বার থেকে পপ-আপ Allow করুন অথবা নিচের ইমেইল/পাসওয়ার্ড অপশন দিয়ে লগইন করুন।',
+          );
+          break;
+        case 'auth/popup-closed-by-user':
+          setAuthError(
+            'লগইন সম্পন্ন হওয়ার আগেই পপ-আপ উইন্ডোটি বন্ধ হয়ে গেছে। আবার চেষ্টা করুন।',
+          );
+          break;
+        case 'auth/cancelled-popup-request':
+          setAuthError('আগের লগইন পপ-আপটি বাতিল হয়েছে। অনুগ্রহ করে একবার ক্লিক করে অপেক্ষা করুন।');
+          break;
+        case 'auth/unauthorized-domain':
+          setAuthError(
+            'এই ডোমেইনটি Firebase Authentication-এ অনুমোদিত নয়। নিচের ডোমেইনটি Firebase Authorized Domains-এ যোগ করুন।',
+          );
+          break;
+        case 'auth/operation-not-allowed':
+          setAuthError(
+            'Firebase Console-এ Google Sign-In প্রোভাইডারটি চালু করা নেই। Authentication → Sign-in method থেকে Google Enable করুন।',
+          );
+          break;
+        case 'auth/network-request-failed':
+          setAuthError('ইন্টারনেট সংযোগে সমস্যা হয়েছে। নেটওয়ার্ক চেক করে আবার চেষ্টা করুন।');
+          break;
+        case 'auth/web-storage-unsupported':
+          setAuthError(
+            'আপনার ব্রাউজারে থার্ড-পার্টি কুকি/স্টোরেজ বন্ধ আছে। সাধারণ (non-incognito) ট্যাবে খুলে চেষ্টা করুন।',
+          );
+          break;
+        default:
+          setAuthError(
+            `Google লগইন সম্পন্ন হয়নি${code ? ` (${code})` : ''}। ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করতে পারেন অথবা নতুন ট্যাবে খুলে চেষ্টা করুন।`,
+          );
+      }
+    } finally {
+      setLoginLoading(false);
     }
+  };
+
+  const handleEmailLogin = async (rawEmail: string, password: string) => {
+    if (loginLoading) return;
+    setAuthError(null);
+    setAuthErrorCode(null);
+    const email = rawEmail.trim().toLowerCase();
+    if (!email || !password) {
+      setAuthError('ইমেইল এবং পাসওয়ার্ড দুটিই লিখুন।');
+      return;
+    }
+    if (email !== ADMIN_EMAIL) {
+      setAuthErrorCode('auth/unauthorized-email');
+      setAuthError('এই ইমেইলটি অ্যাডমিন প্যানেলে প্রবেশের জন্য অনুমোদিত নয়।');
+      return;
+    }
+    setLoginLoading(true);
+    try {
+      await setPersistence(auth, browserLocalPersistence).catch(() => {});
+      const cred = await signInWithEmailAndPassword(auth, email, password);
+      if (cred.user.email?.toLowerCase() !== ADMIN_EMAIL) {
+        await signOut(auth);
+        setAuthErrorCode('auth/unauthorized-email');
+        setAuthError('এই ইমেইলটি অ্যাডমিন প্যানেলে প্রবেশের জন্য অনুমোদিত নয়।');
+      }
+    } catch (err: unknown) {
+      const code =
+        err && typeof err === 'object' && 'code' in err
+          ? String((err as { code?: unknown }).code ?? '')
+          : '';
+      setAuthErrorCode(code || 'auth/unknown');
+      switch (code) {
+        case 'auth/operation-not-allowed':
+          setAuthError(
+            'Firebase Console-এ Email/Password লগইন এখনো চালু করা হয়নি। Authentication → Sign-in method থেকে Email/Password চালু করুন এবং Users ট্যাবে অ্যাডমিন অ্যাকাউন্টটি যোগ করুন।',
+          );
+          break;
+        case 'auth/invalid-credential':
+        case 'auth/wrong-password':
+        case 'auth/user-not-found':
+          setAuthError(
+            'ইমেইল বা পাসওয়ার্ড সঠিক নয়। Firebase Console → Authentication → Users ট্যাবে পাসওয়ার্ডটি তৈরি/যাচাই করুন অথবা "পাসওয়ার্ড রিসেট করুন" ব্যবহার করুন।',
+          );
+          break;
+        case 'auth/too-many-requests':
+          setAuthError('অনেকবার ভুল চেষ্টা করা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।');
+          break;
+        case 'auth/network-request-failed':
+          setAuthError('ইন্টারনেট সংযোগে সমস্যা হয়েছে। নেটওয়ার্ক চেক করে আবার চেষ্টা করুন।');
+          break;
+        default:
+          setAuthError(`ইমেইল লগইন সম্পন্ন হয়নি${code ? ` (${code})` : ''}।`);
+      }
+    } finally {
+      setLoginLoading(false);
+    }
+  };
+
+  const handlePasswordReset = async (rawEmail: string): Promise<string | null> => {
+    const email = rawEmail.trim().toLowerCase();
+    if (!email || email !== ADMIN_EMAIL) {
+      return 'সঠিক অনুমোদিত অ্যাডমিন ইমেইলটি লিখুন।';
+    }
+    try {
+      await sendPasswordResetEmail(auth, email);
+      return 'পাসওয়ার্ড রিসেট লিংক আপনার ইমেইলে পাঠানো হয়েছে (Inbox/Spam চেক করুন)।';
+    } catch (err: unknown) {
+      const code =
+        err && typeof err === 'object' && 'code' in err
+          ? String((err as { code?: unknown }).code ?? '')
+          : '';
+      if (code === 'auth/operation-not-allowed') {
+        return 'প্রথমে Firebase Console → Authentication → Sign-in method থেকে Email/Password চালু করুন।';
+      }
+      return `রিসেট লিংক পাঠানো যায়নি${code ? ` (${code})` : ''}।`;
+    }
+  };
+
+  const handleSendVerification = async (): Promise<string | null> => {
+    if (!auth.currentUser) return null;
+    try {
+      await sendEmailVerification(auth.currentUser);
+      return 'ভেরিফিকেশন ইমেইল পাঠানো হয়েছে। ইমেইলের লিংকে ক্লিক করে "পুনরায় যাচাই করুন" বাটনে চাপুন।';
+    } catch {
+      return 'ভেরিফিকেশন ইমেইল পাঠানো যায়নি। কিছুক্ষণ পর আবার চেষ্টা করুন।';
+    }
+  };
+
+  const handleReloadVerification = async (): Promise<boolean> => {
+    if (!auth.currentUser) return false;
+    await auth.currentUser.reload();
+    const updated = auth.currentUser;
+    if (updated.emailVerified) {
+      setUser({ ...updated } as User);
+      // Force auth state trigger cleanly
+      setAuthReady(false);
+      window.setTimeout(() => {
+        setUser(auth.currentUser);
+        setAuthReady(true);
+      }, 50);
+      return true;
+    }
+    return false;
   };
 
   const handleLogout = async () => {
     await signOut(auth);
     setAdminProducts([]);
     setAuthError(null);
+    setAuthErrorCode(null);
   };
 
   const handleSeedSampleData = async () => {
@@ -369,8 +549,14 @@ export default function App() {
         user={user}
         authReady={authReady}
         authError={authError}
+        authErrorCode={authErrorCode}
+        loginLoading={loginLoading}
         isAuthorizedAdmin={isAuthorizedAdmin}
         onGoogleLogin={handleGoogleLogin}
+        onEmailLogin={handleEmailLogin}
+        onPasswordReset={handlePasswordReset}
+        onSendVerification={handleSendVerification}
+        onReloadVerification={handleReloadVerification}
         onLogout={handleLogout}
         onBackToStore={handleBackToStore}
         products={adminProducts}
@@ -394,7 +580,7 @@ export default function App() {
         onSelectStore={setSelectedStore}
         savedCount={savedProducts.length}
         onOpenSaved={() => setSavedOpen(true)}
-        isDesktop={isDesktop}
+        showAdminButton={isDesktop && isAuthorizedAdmin}
         onOpenAdmin={handleOpenAdmin}
       />
 
@@ -678,8 +864,8 @@ export default function App() {
                     পছন্দের তালিকা ({savedProducts.length})
                   </button>
                 </li>
-                {isDesktop && (
-                  <li className="hidden lg:block">
+                {isDesktop && isAuthorizedAdmin && (
+                  <li className="hidden md:block">
                     <button
                       type="button"
                       onClick={handleOpenAdmin}
