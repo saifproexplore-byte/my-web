@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { StudioArtworkKey } from '../types/product';
+import { resolveAssetUrl } from '../utils/assetUrl';
 
 interface ProductArtworkProps {
   title: string;
@@ -179,10 +180,12 @@ export function ProductArtwork({
     setFailed(false);
   }, [imageUrl]);
 
-  if (imageUrl && !failed) {
+  const resolvedUrl = resolveAssetUrl(imageUrl);
+
+  if (resolvedUrl && !failed) {
     return (
       <img
-        src={imageUrl}
+        src={resolvedUrl}
         alt={title}
         referrerPolicy="no-referrer"
         onError={() => setFailed(true)}

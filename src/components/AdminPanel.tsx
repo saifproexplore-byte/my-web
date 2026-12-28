@@ -824,20 +824,24 @@ export function AdminPanel({
 
                 <ol className="mt-5 space-y-4 text-sm text-[#374151]">
                   <li>
-                    <span className="font-bold text-[#111827]">১. GitHub Repository তৈরি করুন:</span>{' '}
-                    চ্যাট থেকে GitHub-এ প্রজেক্টটি পুশ করুন অথবা নতুন পাবলিক রিপোজিটরিতে কোড আপলোড করুন।
+                    <span className="font-bold text-[#111827]">১. GitHub-এ কোড পুশ করুন:</span>{' '}
+                    চ্যাটের <strong>GitHub</strong> বাটন ব্যবহার করে আপনার রিপোজিটরিতে প্রজেক্টটি পুশ করুন। এতে অটো-ডিপ্লয় ফাইল <span className="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-xs">.github/workflows/deploy.yml</span> আগে থেকেই যুক্ত আছে।
                   </li>
                   <li>
-                    <span className="font-bold text-[#111827]">২. স্ট্যাটিক বিল্ড তৈরি করুন:</span>{' '}
-                    কম্পিউটারে <span className="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-xs">npm install && npm run build</span> চালালে <span className="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-xs">dist/</span> ফোল্ডার তৈরি হবে। সাব-ফোল্ডারে হোস্ট করলে <span className="font-mono text-xs">vite.config.ts</span>-এ <span className="font-mono text-xs">base: &apos;./&apos;</span> যোগ করুন।
+                    <span className="font-bold text-[#111827]">২. GitHub Pages চালু করুন:</span>{' '}
+                    আপনার GitHub রিপোজিটরি খুলে <strong>Settings → Pages</strong>-এ যান এবং <strong>Build and deployment → Source</strong> থেকে <strong>GitHub Actions</strong> সিলেক্ট করুন।
                   </li>
                   <li>
-                    <span className="font-bold text-[#111827]">৩. GitHub Pages চালু করুন:</span>{' '}
-                    রিপোজিটরির <strong>Settings → Pages</strong> থেকে <strong>GitHub Actions</strong> অথবা <span className="font-mono text-xs">gh-pages</span> ব্রাঞ্চ সিলেক্ট করে ডিপ্লয় করুন।
+                    <span className="font-bold text-[#111827]">৩. লাইভ লিংক সংগ্রহ করুন:</span>{' '}
+                    <strong>Actions</strong> ট্যাবে <span className="font-mono text-xs">Deploy to GitHub Pages</span> সম্পন্ন হলে (১–২ মিনিট) ওই পেজেই আপনার লাইভ লিংক{' '}
+                    <span className="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-xs">
+                      https://YOUR-USERNAME.github.io/YOUR-REPO-NAME/
+                    </span>{' '}
+                    দেখাবে।
                   </li>
                   <li>
                     <span className="font-bold text-[#111827]">৪. Firebase Authorized Domain যোগ করুন:</span>{' '}
-                    Google লগইন চালু রাখতে Firebase Console → Authentication → Settings → Authorized domains-এ আপনার <span className="font-mono text-xs">username.github.io</span> ডোমেইনটি যোগ করুন।
+                    লাইভ সাইটে Google লগইন চালু রাখতে Firebase Console → Authentication → Settings → Authorized domains-এ আপনার <span className="font-mono text-xs">YOUR-USERNAME.github.io</span> ডোমেইনটি যোগ করুন।
                   </li>
                 </ol>
 

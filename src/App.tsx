@@ -34,6 +34,7 @@ import {
   StorePlatform,
 } from './types/product';
 import { loadSavedIds, saveSavedIds } from './utils/storage';
+import { resolveAssetUrl } from './utils/assetUrl';
 
 const CLICK_MAP_KEY = 'globalpick_local_clicks_v1';
 
@@ -445,7 +446,7 @@ export default function App() {
           <div className="lg:col-span-6">
             <div className="aspect-[16/10] w-full overflow-hidden rounded-2xl bg-[#F3F4F6] lg:h-full lg:aspect-auto lg:min-h-[380px]">
               <img
-                src={HERO_IMAGE_PATH}
+                src={resolveAssetUrl(HERO_IMAGE_PATH)}
                 alt="বাছাইকৃত আধুনিক টেক গ্যাজেট, হেডফোন, স্মার্টওয়াচ ও এক্সেসরিজ"
                 referrerPolicy="no-referrer"
                 className="h-full w-full object-cover"
