@@ -8,9 +8,10 @@ export function checkIsDesktopViewport(): boolean {
   const width = window.innerWidth;
   if (width <= MOBILE_MAX_WIDTH) return false;
   if (width >= DESKTOP_MIN_WIDTH) return true;
-  // Between 768px–1023px: allow desktop/laptop split-screen (fine pointer), block touch tablets/phones
-  const hasFinePointer = window.matchMedia?.('(pointer: fine)').matches ?? false;
-  return hasFinePointer;
+  // Between 768px–1023px: block mobile phones/tablets UA, allow desktop/laptop split-screen (even touchscreen laptops)
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  const isMobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+  return !isMobileUa;
 }
 
 export function useIsDesktop(): boolean {
@@ -22,11 +23,8 @@ export function useIsDesktop(): boolean {
     };
     update();
     window.addEventListener('resize', update);
-    const mqPointer = window.matchMedia?.('(pointer: fine)');
-    mqPointer?.addEventListener('change', update);
     return () => {
       window.removeEventListener('resize', update);
-      mqPointer?.removeEventListener('change', update);
     };
   }, []);
 

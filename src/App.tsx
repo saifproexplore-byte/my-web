@@ -73,6 +73,7 @@ export default function App() {
   // Firebase auth state
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  const [, setAuthTick] = useState(0);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authErrorCode, setAuthErrorCode] = useState<string | null>(null);
   const [loginLoading, setLoginLoading] = useState(false);
@@ -363,17 +364,13 @@ export default function App() {
   };
 
   const handleReloadVerification = async (): Promise<boolean> => {
-    if (!auth.currentUser) return false;
-    await auth.currentUser.reload();
-    const updated = auth.currentUser;
-    if (updated.emailVerified) {
-      setUser({ ...updated } as User);
-      // Force auth state trigger cleanly
-      setAuthReady(false);
-      window.setTimeout(() => {
-        setUser(auth.currentUser);
-        setAuthReady(true);
-      }, 50);
+    const current = auth.currentUser;
+    if (!current) return false;
+    await current.reload();
+    if (current.emailVerified) {
+      await current.getIdToken(true);
+      setUser(current);
+      setAuthTick((n) => n + 1);
       return true;
     }
     return false;
@@ -880,7 +877,14 @@ export default function App() {
             </div>
           </div>
 
-          <div className="mt-10 border-t border-white/10 pt-6 text-xs text-gray-500">
+          <div
+            onClick={(e) => {
+              if (e.detail === 3 && checkIsDesktopViewport()) {
+                handleOpenAdmin();
+              }
+            }}
+            className="mt-10 select-none border-t border-white/10 pt-6 text-xs text-gray-500"
+          >
             © {new Date().getFullYear()} GlobalPick। সর্বস্বত্ব সংরক্ষিত।
           </div>
         </div>

@@ -497,7 +497,35 @@ export function AdminPanel({
             <span>Google দিয়ে লগইন করুন</span>
           </button>
 
-          <div className="mt-6 flex items-center justify-between border-t border-gray-100 pt-5 text-sm">
+          <div className="mt-5 rounded-lg border border-gray-200 bg-gray-50 p-3.5 text-xs leading-relaxed text-[#4B5563]">
+            <p className="font-semibold text-[#111827]">
+              লগইন করতে সমস্যা হলে:
+            </p>
+            <p className="mt-1">
+              প্রিভিউ ফ্রেমে পপ-আপ ব্লক হতে পারে—পেজটি{' '}
+              <a
+                href={`${window.location.origin}${window.location.pathname}#admin`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-0.5 font-semibold text-[#EA580C] underline"
+              >
+                <span>নতুন ট্যাবে খুলুন</span>
+                <ExternalLink className="h-3 w-3" />
+              </a>{' '}
+              অথবা{' '}
+              <a
+                href="https://console.firebase.google.com/project/seventh-fragment-78f9p/authentication/providers"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-[#111827] underline"
+              >
+                Firebase Console
+              </a>{' '}
+              থেকে Email/Password ও ডোমেইন যাচাই করুন।
+            </p>
+          </div>
+
+          <div className="mt-5 flex items-center justify-between border-t border-gray-100 pt-4 text-sm">
             <button
               type="button"
               onClick={onBackToStore}
